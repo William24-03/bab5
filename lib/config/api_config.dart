@@ -1,27 +1,31 @@
 // lib/config/api_config.dart
 
 class ApiConfig {
-  // GANTI BASE URL INI SESUAI BACKEND YANG BENAR
+  // BASE URL BACKEND (pastikan ini benar untuk environment kamu)
   static const String baseUrl = 'https://hmti-news.hppms-sabala.my.id';
 
   // Endpoints
   static const String loginEndpoint = '$baseUrl/api/login';
   static const String registerEndpoint = '$baseUrl/api/register';
-  static const String newsEndpoint = '$baseUrl/api/news';
+  // posts endpoint (dipakai sebagai "books" di service mu)
+  static const String booksEndpoint = '$baseUrl/api/posts';
 
-  // Base URL untuk gambar
-  static const String imageBaseUrl = '$baseUrl/public_storage/uploads/posts';
+  // Lokasi base gambar (pastikan backend menyimpan gambar di public_storage)
+  static const String imageBaseUrl = '$baseUrl/public_storage/';
 
-  // Headers default
+  // Default headers
   static Map<String, String> get headers => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
   };
 
-  // Headers dengan token
-  static Map<String, String> headersWithToken(String token) => {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer $token',
-  };
+  // Headers dengan token — menerima token nullable
+  static Map<String, String> headersWithToken(String? token) {
+    if (token == null || token.isEmpty) return headers;
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
 }

@@ -16,11 +16,12 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
   List<dynamic> newsList = [];
   final picker = ImagePicker();
   File? imageFile;
+
   final titleController = TextEditingController();
   final descController = TextEditingController();
   final authorController = TextEditingController();
 
-  final baseUrl = ' https://hppms-sabala.my.id/api/news';
+  final baseUrl = 'https://hmti-news.hppms-sabala.my.id/api/posts';
 
   @override
   void initState() {
@@ -30,63 +31,12 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
 
   Future<void> fetchNews() async {
     final response = await http.get(Uri.parse(baseUrl));
+
     if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      setState(() => newsList = data);
+      setState(() => newsList = jsonDecode(response.body));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal ambil data (${response.statusCode})')),
-      );
-    }
-  }
-
-  Future<void> createNews() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-
-    final request = http.MultipartRequest('POST', Uri.parse(baseUrl))
-      ..headers['Authorization'] = 'Bearer $token'
-      ..fields['title'] = titleController.text
-      ..fields['description'] = descController.text
-      ..fields['author'] = authorController.text;
-
-    if (imageFile != null) {
-      request.files.add(
-        await http.MultipartFile.fromPath('image', imageFile!.path),
-      );
-    }
-
-    final response = await request.send();
-    if (response.statusCode == 201) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Berita berhasil ditambahkan 🎉')),
-      );
-      fetchNews();
-      Navigator.pop(context);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menambah berita (${response.statusCode})'),
-        ),
-      );
-    }
-  }
-
-  Future<void> deleteNews(int id) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-    final response = await http.delete(
-      Uri.parse('$baseUrl/$id'),
-      headers: {'Authorization': 'Bearer $token'},
-    );
-    if (response.statusCode == 200) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Berita dihapus ✅')));
-      fetchNews();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal hapus (${response.statusCode})')),
       );
     }
   }
@@ -98,11 +48,134 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
     }
   }
 
-  void showAddDialog() {
+  // ============================================================
+  //                       CREATE NEWS
+  // ============================================================
+  Future<void> createNews() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+
+    final request = http.MultipartRequest('POST', Uri.parse(baseUrl));
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.fields['title'] = titleController.text;
+    request.fields['content'] = descController.text;
+    request.fields['author'] = authorController.text;
+
+    if (imageFile != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('image', imageFile!.path),
+      );
+    }
+
+    final response = await request.send();
+
+    if (response.statusCode == 201) {
+      Navigator.pop(context);
+      fetchNews();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berita berhasil ditambahkan 🎉')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menambah berita (${response.statusCode})'),
+        ),
+      );
+    }
+  }
+
+  // ============================================================
+  //                       UPDATE NEWS (FIXED)
+  // ============================================================
+  Future<void> updateNews(int id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+
+    final url = '$baseUrl/$id';
+
+    final request = http.MultipartRequest('POST', Uri.parse(url));
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.fields['_method'] = 'PUT';
+    request.fields['title'] = titleController.text;
+    request.fields['content'] = descController.text;
+    request.fields['author'] = authorController.text;
+
+    if (imageFile != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('image', imageFile!.path),
+      );
+    }
+
+    final response = await request.send();
+    final resBody = await http.Response.fromStream(response);
+
+    print("UPDATE RESPONSE: ${resBody.body}");
+
+    if (response.statusCode == 200) {
+      Navigator.pop(context);
+      fetchNews();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berita berhasil diperbarui ✏️')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal update (${response.statusCode})')),
+      );
+    }
+  }
+
+  // ============================================================
+  //                       DELETE NEWS (FIXED)
+  // ============================================================
+  Future<void> deleteNews(int id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+
+    final url = '$baseUrl/$id';
+
+    final request = http.MultipartRequest('POST', Uri.parse(url));
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.fields['_method'] = 'DELETE';
+
+    final response = await request.send();
+    final resBody = await http.Response.fromStream(response);
+    print("DELETE RESPONSE: ${resBody.body}");
+
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      fetchNews();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berita berhasil dihapus 🗑️')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal hapus (${response.statusCode})')),
+      );
+    }
+  }
+
+  // ============================================================
+  //                     SHOW EDIT / ADD DIALOG
+  // ============================================================
+  void showNewsDialog({bool isEdit = false, Map? data}) {
+    if (isEdit && data != null) {
+      titleController.text = data['title'];
+      descController.text = data['content'];
+      authorController.text = data['author'];
+      imageFile = null;
+    } else {
+      titleController.clear();
+      descController.clear();
+      authorController.clear();
+      imageFile = null;
+    }
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tambah Berita'),
+        title: Text(isEdit ? 'Edit Berita' : 'Tambah Berita'),
         content: SingleChildScrollView(
           child: Column(
             children: [
@@ -122,6 +195,7 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
               imageFile != null
                   ? Image.file(imageFile!, height: 100)
                   : const Text('Belum ada gambar'),
+
               TextButton.icon(
                 onPressed: pickImage,
                 icon: const Icon(Icons.image),
@@ -135,22 +209,34 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Batal'),
           ),
-          ElevatedButton(onPressed: createNews, child: const Text('Simpan')),
+          ElevatedButton(
+            onPressed: () {
+              if (isEdit) {
+                updateNews(data!['id']);
+              } else {
+                createNews();
+              }
+            },
+            child: Text(isEdit ? 'Update' : 'Simpan'),
+          ),
         ],
       ),
     );
   }
 
+  // ============================================================
+  //                           UI
+  // ============================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kelola Berita'),
-        backgroundColor: const Color(0xFF1877F2),
+        backgroundColor: Colors.blue,
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF1877F2),
-        onPressed: showAddDialog,
+        backgroundColor: Colors.blue,
+        onPressed: () => showNewsDialog(isEdit: false),
         child: const Icon(Icons.add),
       ),
       body: newsList.isEmpty
@@ -159,21 +245,32 @@ class _NewsCrudScreenState extends State<NewsCrudScreen> {
               itemCount: newsList.length,
               itemBuilder: (context, index) {
                 final item = newsList[index];
+
                 return Card(
                   margin: const EdgeInsets.all(8),
                   child: ListTile(
                     leading: item['image'] != null
                         ? Image.network(
-                            'https://hmti-news.hppms-sabala.my.id/public_storage/${item['image']}',
+                            "https://hmti-news.hppms-sabala.my.id/public_storage/${item['image']}",
                             width: 60,
                             fit: BoxFit.cover,
                           )
                         : const Icon(Icons.image_not_supported),
-                    title: Text(item['title'] ?? 'Tanpa Judul'),
-                    subtitle: Text(item['author'] ?? 'Tanpa Penulis'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () => deleteNews(item['id']),
+                    title: Text(item['title']),
+                    subtitle: Text(item['author'] ?? '-'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.orange),
+                          onPressed: () =>
+                              showNewsDialog(isEdit: true, data: item),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => deleteNews(item['id']),
+                        ),
+                      ],
                     ),
                   ),
                 );

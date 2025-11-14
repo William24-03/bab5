@@ -15,7 +15,7 @@ class EditProfileScreen extends StatelessWidget {
               // Profile Image
               CircleAvatar(
                 radius: 50,
-                backgroundImage: AssetImage('assets/images/ronaldo.jpg'),
+                backgroundImage: AssetImage('assets/images/profile.jpg'),
               ),
               SizedBox(height: 16),
               // Username

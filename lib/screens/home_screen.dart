@@ -1,198 +1,44 @@
+// lib/screens/home_screen.dart
+
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'detail_screen.dart';
-import 'edit_profile_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/book_service.dart';
+import '../config/api_config.dart';
 import 'news_crud_screen.dart';
+import 'edit_profile_screen.dart';
+import 'detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
+  late Future<List<dynamic>> _futureBooks;
+  final defaultImage = 'assets/images/telaga.jpg';
 
-  Future<List<Map<String, String>>> fetchNews() async {
-    final response = await http.get(
-      Uri.parse('https://hmti-news.hppms-sabala.my.id/api/posts'),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _futureBooks = BookService().getBooks();
+  }
 
-    if (response.statusCode == 200) {
-      try {
-        List<dynamic> data = json.decode(response.body);
-
-        return data.map<Map<String, String>>((item) {
-          return {
-            'imageUrl':
-                'https://hmti-news.hppms-sabala.my.id/public_storage/' +
-                (item['image'] ?? ''),
-            'title': item['title']?.toString() ?? 'No Title',
-            'author': item['author']?.toString() ?? 'Unknown',
-            'description': item['content']?.toString() ?? 'No Description',
-            'time': item['updated_at']?.toString() ?? 'Unknown',
-          };
-        }).toList();
-      } catch (e) {
-        print("Error parsing data: $e");
-        throw Exception('Failed to parse news data');
-      }
-    } else {
-      print("Failed to load news with status: ${response.statusCode}");
-      throw Exception('Failed to load news');
-    }
+  Future<void> logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    Navigator.pushReplacementNamed(context, '/login');
   }
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
-      FutureBuilder<List<Map<String, String>>>(
-        future: fetchNews(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('Tidak ada berita ditemukan.'));
-          } else {
-            final news = snapshot.data!;
-            return ListView.builder(
-              itemCount: news.length,
-              itemBuilder: (context, index) {
-                final imageUrl = news[index]['imageUrl']!;
-                final hasImage = imageUrl.isNotEmpty;
-
-                return Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => DetailScreen(
-                            title: news[index]['title']!,
-                            description: news[index]['description']!,
-                            imageUrl: imageUrl,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Card(
-                      elevation: 5,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (hasImage)
-                            ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(10),
-                              ),
-                              child: Image.network(
-                                imageUrl,
-                                height: 200,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    height: 200,
-                                    color: Colors.grey[300],
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.broken_image,
-                                        size: 80,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            )
-                          else
-                            Container(
-                              height: 200,
-                              decoration: BoxDecoration(
-                                color: Colors.grey[300],
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(10),
-                                ),
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.image_not_supported,
-                                  size: 80,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Text(
-                              news[index]['title']!,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8.0,
-                            ),
-                            child: Text(
-                              "${news[index]['author']} • ${news[index]['time']}",
-                              style: const TextStyle(color: Colors.grey),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          }
-        },
-      ),
-      const Center(
-        child: Text('Halaman Explore', style: TextStyle(fontSize: 20)),
-      ),
-      const Center(
-        child: Text('Halaman Bookmark', style: TextStyle(fontSize: 20)),
-      ),
-      const EditProfileScreen(),
-    ];
-
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Text(
-              'HMTI',
-              style: TextStyle(
-                color: Colors.black,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              ' News',
-              style: TextStyle(
-                color: Color(0xFF1877F2),
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.black),
+        title: const Text("HMTI News"),
+        actions: [
+          IconButton(icon: const Icon(Icons.logout), onPressed: logout),
+        ],
       ),
       drawer: Drawer(
         child: ListView(
@@ -211,9 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const EditProfileScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const EditProfileScreen()),
                 );
               },
             ),
@@ -221,44 +65,124 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.newspaper),
               title: const Text('Kelola Berita'),
               onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const NewsCrudScreen(),
-                  ),
-                );
+                Navigator.pushNamed(context, '/crud');
               },
             ),
-
+            ListTile(
+              leading: const Icon(Icons.book),
+              title: const Text('Kelola Buku (API Books)'),
+              onTap: () {
+                // jika nanti ada BookCrudScreen, arahkan ke sana; untuk sekarang arahkan ke CRUD Posts
+                Navigator.pushNamed(context, '/crud');
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.settings),
               title: const Text('Pengaturan'),
-              onTap: () {
-                Navigator.pop(context);
-              },
+              onTap: () => Navigator.pop(context),
             ),
           ],
         ),
       ),
-      body: IndexedStack(index: _currentIndex, children: pages),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
+      body: FutureBuilder<List<dynamic>>(
+        future: _futureBooks,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          } else if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const Center(child: Text('Tidak ada berita ditemukan.'));
+          }
+
+          final items = snapshot.data!;
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(10),
+            itemCount: items.length,
+            itemBuilder: (context, i) {
+              final item = items[i];
+              final String? image = item['image'];
+              final String? imageUrl = (image != null && image != "")
+                  ? ApiConfig.imageBaseUrl + image
+                  : null;
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    imageUrl != null
+                        ? Image.network(
+                            imageUrl,
+                            height: 200,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Image.asset(
+                                  defaultImage,
+                                  height: 200,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                          )
+                        : Image.asset(
+                            defaultImage,
+                            height: 200,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title'] ?? "",
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(item['content'] ?? ""),
+                          const SizedBox(height: 8),
+                          Text(
+                            "Penulis: ${item['author'] ?? '-'}",
+                            style: TextStyle(color: Colors.grey[700]),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => DetailScreen(
+                                      title: item['title'] ?? '',
+                                      description: item['content'] ?? '',
+                                      imageUrl: imageUrl ?? '',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: const Text('Lihat Detail'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
         },
-        selectedItemColor: const Color(0xFF1877F2),
-        unselectedItemColor: Colors.black,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.explore), label: 'Explore'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bookmark),
-            label: 'Bookmark',
-          ),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.pushNamed(context, '/crud'),
+        child: const Icon(Icons.add),
       ),
     );
   }
